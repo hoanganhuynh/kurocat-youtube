@@ -27,6 +27,9 @@ export default defineConfig({
     watch: {
       ignored: [
         '**/src-tauri/**',
+        '**/artifacts/**',
+        '**/staging/**',
+        '**/data-backups/**',
         '**/.worktrees/**',
         '**/dist/**',
         '**/dist-web/**',

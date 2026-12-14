@@ -34,12 +34,12 @@ export class YouTubePanel {
   constructor(private host: HTMLElement,private onState:(state:YouTubeAnimationState)=>void,private backend=nativeBackend) {
     host.classList.add('kc-youtube');
     host.innerHTML=`<div class="yt-heading"><span class="yt-eyebrow">KUROCAT · MUSIC ROOM</span><span class="yt-live"><i></i> YouTube Audio</span></div>
+      <details class="yt-import" open><summary>${icon('plus')} Add music <small>video / playlist</small></summary><form><label class="yt-input-label" for="kc-yt-url">One YouTube link per line</label><textarea id="kc-yt-url" rows="2" required placeholder="https://youtu.be/…\nhttps://youtube.com/playlist?list=…"></textarea><button type="submit">Add to queue ${icon('plus')}</button></form></details>
       <div class="yt-now"><div class="yt-record" aria-hidden="true"><div class="yt-record-label"><span>KURO<br>CAT</span></div></div><div class="yt-track"><span class="yt-track-label">NOW PLAYING</span><h2 class="yt-title">A little music.<br>A little magic.</h2><p class="yt-subtitle">Your songs. One happy little pianist.</p><div class="yt-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div></div>
       <div class="yt-timeline"><input class="yt-seek" type="range" min="0" max="1" step="0.1" value="0" disabled aria-label="Seek track"><div class="yt-times"><span class="yt-elapsed">0:00</span><span class="yt-total">0:00</span></div></div>
       <div class="yt-transport"><button class="yt-small yt-repeat" type="button" aria-label="Repeat: Off" title="Repeat: Off">${icon('repeat')}<span></span></button><button class="yt-small" data-action="previous" type="button" aria-label="Previous track">${icon('prev')}</button><button class="yt-play" data-action="toggle" type="button" aria-label="Play music">${icon('play')}</button><button class="yt-small" data-action="next" type="button" aria-label="Next track">${icon('next')}</button><button class="yt-small" data-action="stop" type="button" aria-label="Stop music">${icon('stop')}</button></div>
       <div class="yt-volume">${icon('volume')}<input type="range" min="0" max="1" step="0.01" value="0.75" aria-label="YouTube volume"><span>75%</span></div>
       <p class="yt-status" role="status" aria-live="polite">Ready for your favorite songs.</p>
-      <details class="yt-import" open><summary>${icon('plus')} Add music <small>video / playlist</small></summary><form><label class="yt-input-label" for="kc-yt-url">One YouTube link per line</label><textarea id="kc-yt-url" rows="3" required placeholder="https://youtu.be/…\nhttps://youtube.com/playlist?list=…"></textarea><button type="submit">Add to queue ${icon('plus')}</button></form></details>
       <div class="yt-queue-head"><h3>Queue <span>0</span></h3><span class="yt-queue-caption">STAY A LITTLE LONGER</span></div><ol class="yt-queue" aria-label="Queue YouTube"></ol><p class="yt-empty">Your queue is quiet. Add a few favorites.</p>`;
     this.hint=host.querySelector('.yt-status')!;
     this.audio.preload='metadata';this.audio.volume=.75;
@@ -51,6 +51,7 @@ export class YouTubePanel {
       if(typeof saved.volume==='number')this.audio.volume=Math.min(1,Math.max(0,saved.volume));
     }catch{}
     this.renderQueue();this.renderRepeat();this.renderVolume();
+    this.host.querySelector<HTMLDetailsElement>('.yt-import')!.open=this.queue.length===0;
     if(this.queue[this.index])this.renderTitle(this.queue[this.index].title);
     host.querySelector('form')!.addEventListener('submit',event=>{event.preventDefault();void this.importLinks();});
     host.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.onclick=()=>this.control(button.dataset.action as YouTubeControl));
@@ -135,7 +136,7 @@ export class YouTubePanel {
     if(action==='pause'){this.audio.pause();return;}
     if(action==='toggle'){
       if(this.loading)return;
-      if(!this.audio.paused)this.audio.pause();else if(this.audio.getAttribute('src')){this.setState(false);void this.play();}else if(this.queue.length)void this.playIndex(Math.max(0,this.index));else this.host.querySelector<HTMLDetailsElement>('.yt-import')!.open=true;
+      if(!this.audio.paused)this.audio.pause();else if(this.audio.getAttribute('src')){this.setState(false);void this.play();}else if(this.queue.length)void this.playIndex(Math.max(0,this.index));else{const imp=this.host.querySelector<HTMLDetailsElement>('.yt-import')!;imp.open=true;imp.scrollIntoView?.({block:'nearest'});this.host.querySelector('textarea')?.focus();}
     }
     if(action==='next'){if(this.index+1<this.queue.length)void this.playIndex(this.index+1);else if(this.repeat==='all'&&this.queue.length)void this.playIndex(0);}
     if(action==='previous'){if(this.audio.currentTime>3){this.audio.currentTime=0;this.renderTime();}else if(this.index>0)void this.playIndex(this.index-1);else if(this.repeat==='all'&&this.queue.length)void this.playIndex(this.queue.length-1);}
