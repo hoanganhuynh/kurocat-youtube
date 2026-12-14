@@ -35,9 +35,11 @@ jobs:
       - run: npm run test:youtube
       - run: python scripts/fetch-youtube-tools.py
       - run: npm run build
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib youtube_audio::tests
+      - run: cargo test --manifest-path scripts/audio-tests/Cargo.toml
       - if: runner.os == 'Windows'
         run: npm run tauri -- build --bundles nsis
+      - if: runner.os == 'Windows'
+        run: python scripts/smoke-desktop.py src-tauri/target/release/KuroCat.exe
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -52,6 +54,11 @@ jobs:
           for tool in "$APP"/Contents/Resources/youtube-tools/deno-* "$APP"/Contents/Resources/youtube-tools/yt-dlp_macos; do codesign --force --sign - "$tool"; done
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
+          python scripts/smoke-desktop.py "$APP/Contents/MacOS/KuroCat"
+          RUNTIME_ARCH="$(uname -m)"
+          if [ "$RUNTIME_ARCH" = aarch64 ]; then RUNTIME_ARCH=arm64; fi
+          if [ "$RUNTIME_ARCH" = x86_64 ]; then RUNTIME_ARCH=x64; fi
+          "$APP/Contents/Resources/youtube-tools/deno-$RUNTIME_ARCH" eval 'console.log("Audio runtime OK")'
           lipo "$APP/Contents/MacOS/KuroCat" -verify_arch x86_64 arm64
           cp -R "$APP" staging/
           ln -s /Applications staging/Applications

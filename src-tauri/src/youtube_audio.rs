@@ -6,16 +6,11 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use tauri::Manager;
+use crate::youtube_data::{valid_id,tracks,YouTubeTrack};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct YouTubeTrack { video_id: String, title: String }
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct YouTubeAudio { url: String, title: String, duration: f64 }
-fn valid_id(value: &str, min: usize, max: usize) -> bool {
-    (min..=max).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-}
 fn tools(app: &tauri::AppHandle) -> Result<(PathBuf,PathBuf),String> {
     let root = app.path().resource_dir().map_err(|_| "Audio playback tools were not found.")?.join("youtube-tools");
     #[cfg(windows)] let names=("yt-dlp.exe","deno.exe");
@@ -55,14 +50,6 @@ fn run(app: &tauri::AppHandle, args: &[&str]) -> Result<Value,String> {
     }
     serde_json::from_slice(&output).map_err(|_|"YouTube returned an invalid response.".into())
 }
-fn tracks(value: &Value) -> Vec<YouTubeTrack> {
-    value.get("entries").and_then(Value::as_array).into_iter().flatten().filter_map(|entry| {
-        let id=entry.get("id")?.as_str()?;
-        if !valid_id(id,11,11) {return None;}
-        let title=entry.get("title").and_then(Value::as_str).unwrap_or("YouTube");
-        Some(YouTubeTrack{video_id:id.into(),title:title.chars().take(200).collect()})
-    }).collect()
-}
 #[tauri::command]
 pub async fn youtube_playlist(app: tauri::AppHandle, playlist_id: String) -> Result<Vec<YouTubeTrack>,String> {
     if !valid_id(&playlist_id,2,160) {return Err("Invalid playlist ID.".into());}
@@ -84,9 +71,4 @@ pub async fn youtube_resolve(app: tauri::AppHandle, video_id: String) -> Result<
         if !host.ends_with(".googlevideo.com") || host.contains('@') || host.contains(':') {return Err("YouTube returned an invalid audio URL.".into());}
         Ok(YouTubeAudio{url:stream.into(),title:value.get("title").and_then(Value::as_str).unwrap_or("YouTube").chars().take(200).collect(),duration:value.get("duration").and_then(Value::as_f64).unwrap_or(0.0)})
     }).await.map_err(|_|"Could not open this audio track.".to_string())?
-}
-#[cfg(test)] mod tests {
-    use super::*;
-    #[test] fn rejects_urls_flags_and_non_youtube_ids(){for id in ["--exec", "https://x", "a; rm -rf /", "../test"] {assert!(!valid_id(id,11,11));}assert!(valid_id("dHUrwtLIScE",11,11));}
-    #[test] fn playlist_skips_unavailable_or_invalid_entries(){let v=serde_json::json!({"entries":[null,{"id":"dHUrwtLIScE","title":"Test"},{"id":"https://evil"}]});assert_eq!(tracks(&v).len(),1);}
 }

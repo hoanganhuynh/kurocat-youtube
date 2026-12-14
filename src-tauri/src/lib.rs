@@ -23,6 +23,7 @@ mod mcp;
 mod obs;
 #[cfg(windows)]
 mod panel;
+mod youtube_data;
 mod youtube_audio;
 mod piano_history;
 mod piano_scores;
