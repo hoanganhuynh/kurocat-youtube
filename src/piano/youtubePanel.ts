@@ -5,9 +5,9 @@ export interface YouTubeAnimationState { active: boolean; playing: boolean; titl
 export type YouTubeControl = 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'exit';
 interface QueueItem { videoId: string; title: string }
 interface AudioSource { url: string; title: string; duration: number }
-export interface YouTubeBackend { playlist(id: string): Promise<QueueItem[]>; resolve(id: string): Promise<AudioSource> }
+export interface YouTubeBackend { playlist(id: string, videoId?: string): Promise<QueueItem[]>; resolve(id: string): Promise<AudioSource> }
 const nativeBackend: YouTubeBackend = {
-  playlist: playlistId => invoke('youtube_playlist',{playlistId}),
+  playlist: (playlistId, videoId) => invoke('youtube_playlist',{playlistId,...(videoId?{videoId}:{})}),
   resolve: videoId => invoke('youtube_resolve',{videoId}),
 };
 const ICONS: Record<string,string> = {
@@ -109,7 +109,17 @@ export class YouTubePanel {
     button.disabled=true;this.hint.textContent='Adding songs to your queue…';
     try{
       const sources=raw.map(url=>parseYouTubeSource(url));const added:QueueItem[]=[];const errors:string[]=[];
-      for(const source of sources){try{if(source.playlistId)added.push(...await this.backend.playlist(source.playlistId));else if(source.videoId)added.push({videoId:source.videoId,title:`YouTube · ${source.videoId}`});}catch(error){errors.push(String(error));}}
+      for(const source of sources){
+        try{
+          if(source.playlistId){
+            try{added.push(...await this.backend.playlist(source.playlistId,source.videoId));}
+            catch(error){
+              if(source.videoId)added.push({videoId:source.videoId,title:`YouTube · ${source.videoId}`});
+              else throw error;
+            }
+          }else if(source.videoId)added.push({videoId:source.videoId,title:`YouTube · ${source.videoId}`});
+        }catch(error){errors.push(String(error));}
+      }
       if(!added.length)throw new Error(errors[0]||'No playable tracks were found in these links.');
       const first=this.queue.length;this.queue.push(...added);input.value='';this.save();this.renderQueue();
       this.host.querySelector<HTMLDetailsElement>('.yt-import')!.open=false;

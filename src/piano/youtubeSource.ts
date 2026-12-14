@@ -8,7 +8,7 @@ export function parseYouTubeSource(raw: string): YouTubeSource {
     throw new Error('Paste a YouTube video or playlist link.');
   }
   let videoId: string | undefined;
-  if (host.endsWith('youtu.be')) videoId = url.pathname.slice(1);
+  if (host.endsWith('youtu.be')) videoId = url.pathname.split('/').filter(Boolean)[0] || undefined;
   else if (url.pathname === '/watch') videoId = url.searchParams.get('v') || undefined;
   else if (/^\/(shorts|live|embed)\//.test(url.pathname)) videoId = url.pathname.split('/')[2];
   else if (url.pathname !== '/playlist') throw new Error('This is not a YouTube video or playlist link.');

@@ -10,7 +10,9 @@ try {
   assert.equal(i18n.setActiveLocale('auto','de-DE'),'en-US');
   const {parseYouTubeSource}=await server.ssrLoadModule('/src/piano/youtubeSource.ts');
   assert.deepEqual(parseYouTubeSource('https://youtu.be/dHUrwtLIScE?si=abc'),{videoId:'dHUrwtLIScE'});
+  assert.deepEqual(parseYouTubeSource('https://youtu.be/dHUrwtLIScE/'),{videoId:'dHUrwtLIScE'});
   assert.deepEqual(parseYouTubeSource('https://www.youtube.com/playlist?list=PLabcdefghijk123'),{playlistId:'PLabcdefghijk123'});
+  assert.deepEqual(parseYouTubeSource('https://www.youtube.com/watch?v=dHUrwtLIScE&list=RDdHUrwtLIScE&start_radio=1'),{videoId:'dHUrwtLIScE',playlistId:'RDdHUrwtLIScE'});
   assert.deepEqual(parseYouTubeSource('https://www.youtube.com/watch?v=dHUrwtLIScE&list=PLabcdefghijk123'),{videoId:'dHUrwtLIScE',playlistId:'PLabcdefghijk123'});
   for (const raw of ['http://127.0.0.1/','https://youtube.com.evil.test/watch?v=dHUrwtLIScE','https://user:pass@youtube.com/watch?v=dHUrwtLIScE','javascript:alert(1)','https://youtube.com/playlist','https://youtube.com/watch?v=<script>']) assert.throws(()=>parseYouTubeSource(raw));
   globalThis.window={setInterval:()=>1,clearInterval(){},setTimeout:()=>1,clearTimeout(){}};

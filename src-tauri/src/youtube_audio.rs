@@ -43,21 +43,54 @@ fn run(app: &tauri::AppHandle, args: &[&str]) -> Result<Value,String> {
     let output=out.join().map_err(|_|"Could not read the YouTube response.")?;
     let error=err.join().unwrap_or_default();
     if !success {
-        let text=String::from_utf8_lossy(&error).to_lowercase();
-        return Err(if text.contains("private") || text.contains("sign in") || text.contains("bot") {
+        let raw_err=String::from_utf8_lossy(&error);
+        eprintln!("[kurocat][youtube] yt-dlp failed: {raw_err}");
+        let text=raw_err.to_lowercase();
+        return Err(if text.contains("private") || text.contains("sign in") || text.contains("bot") || text.contains("confirm your age") {
             "YouTube requires sign-in or verification for this link. Try another public link."
+        } else if text.contains("this playlist type is unviewable") {
+            "Mix/Radio playlists need the full video+list link (watch?v=...&list=...) or a single video link."
+        } else if text.contains("unavailable") || text.contains("has been removed") {
+            "This YouTube video or playlist is unavailable or has been removed."
+        } else if text.contains("429") || text.contains("too many requests") {
+            "YouTube temporarily rate-limited requests. Wait a moment and try again."
         } else {"Could not open this YouTube track or playlist. Check your connection or try another link."}.into());
     }
     serde_json::from_slice(&output).map_err(|_|"YouTube returned an invalid response.".into())
 }
 #[tauri::command]
-pub async fn youtube_playlist(app: tauri::AppHandle, playlist_id: String) -> Result<Vec<YouTubeTrack>,String> {
+pub async fn youtube_playlist(app: tauri::AppHandle, playlist_id: String, video_id: Option<String>) -> Result<Vec<YouTubeTrack>,String> {
     if !valid_id(&playlist_id,2,160) {return Err("Invalid playlist ID.".into());}
+    if let Some(vid)=video_id.as_deref() {
+        if !valid_id(vid,11,11) {return Err("Invalid video ID.".into());}
+    }
     tauri::async_runtime::spawn_blocking(move || {
+        let try_watch_playlist=|vid:&str| -> Result<Vec<YouTubeTrack>,String> {
+            let url=format!("https://www.youtube.com/watch?v={vid}&list={playlist_id}");
+            let value=run(&app,&["--yes-playlist","--flat-playlist","--dump-single-json","--skip-download","--ignore-errors",&url])?;
+            let result=tracks(&value);
+            if result.is_empty(){Err("This playlist is empty, private or unavailable.".into())}else{Ok(result)}
+        };
+        if let Some(vid)=video_id.as_deref().filter(|_| playlist_id.starts_with("RD")) {
+            return try_watch_playlist(vid);
+        }
         let url=format!("https://www.youtube.com/playlist?list={playlist_id}");
-        let value=run(&app,&["--flat-playlist","--dump-single-json","--skip-download","--ignore-errors",&url])?;
-        let result=tracks(&value);
-        if result.is_empty(){Err("This playlist is empty, private or unavailable.".into())}else{Ok(result)}
+        match run(&app,&["--flat-playlist","--dump-single-json","--skip-download","--ignore-errors",&url]) {
+            Ok(value)=>{
+                let result=tracks(&value);
+                if !result.is_empty() { return Ok(result); }
+                if let Some(vid)=video_id.as_deref() {
+                    if let Ok(fallback)=try_watch_playlist(vid) { return Ok(fallback); }
+                }
+                Err("This playlist is empty, private or unavailable.".into())
+            }
+            Err(err)=>{
+                if let Some(vid)=video_id.as_deref() {
+                    if let Ok(fallback)=try_watch_playlist(vid) { return Ok(fallback); }
+                }
+                Err(err)
+            }
+        }
     }).await.map_err(|_|"Could not open this playlist.".to_string())?
 }
 #[tauri::command]
@@ -65,7 +98,7 @@ pub async fn youtube_resolve(app: tauri::AppHandle, video_id: String) -> Result<
     if !valid_id(&video_id,11,11) {return Err("Invalid video ID.".into());}
     tauri::async_runtime::spawn_blocking(move || {
         let url=format!("https://www.youtube.com/watch?v={video_id}");
-        let value=run(&app,&["--no-playlist","--dump-single-json","--skip-download","-f","bestaudio[ext=m4a]/bestaudio[ext=mp4]",&url])?;
+        let value=run(&app,&["--no-playlist","--dump-single-json","--skip-download","-f","bestaudio[ext=m4a][protocol=https]/bestaudio[ext=mp4][protocol=https]/bestaudio[ext=m4a]/bestaudio[ext=mp4]",&url])?;
         let stream=value.get("url").and_then(Value::as_str).ok_or("No compatible audio stream is available.")?;
         let host=stream.strip_prefix("https://").and_then(|v|v.split('/').next()).unwrap_or("");
         if !host.ends_with(".googlevideo.com") || host.contains('@') || host.contains(':') {return Err("YouTube returned an invalid audio URL.".into());}
