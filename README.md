@@ -1,3 +1,5 @@
+> **Bản custom YouTube:** thêm video/playlist, hàng chờ nhiều link và animation piano im tiếng. Các tính năng gốc giữ lại. Hướng dẫn/gói Mac Universal và Windows x64: [YOUTUBE-RELEASE.md](YOUTUBE-RELEASE.md). Đây là fork độc lập, không phải bản phát hành chính thức của KuroCat.
+
 <div align="center">
   <img src="docs/kurocat-icon.png" alt="KuroCat" width="64" height="64" />
   <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>

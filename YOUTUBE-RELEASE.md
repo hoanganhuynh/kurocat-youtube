@@ -1,7 +1,8 @@
 Bản custom từ KuroCat 5.2.4 (MIT), thêm tab **YouTube** trong 3D Piano.
 
-- Dán link video hoặc playlist, bấm **Phát**, rồi bấm Play trên video nếu trình duyệt yêu cầu.
+- Dán nhiều link video hoặc playlist, mỗi dòng một link, bấm **Thêm vào hàng chờ**, rồi bấm Play trên video nếu trình duyệt yêu cầu.
 - Nghe âm thanh gốc của YouTube; mèo diễn animation minh hoạ, không nhận diện nốt.
+- Hàng chờ giữ lại sau khi mở app. Hết một video/playlist sẽ sang link tiếp theo; có nút bỏ từng link.
 - Pause/buffering/dừng thì mèo nghỉ. Playlist tự chuyển bài bằng YouTube; có nút Trước/Sau.
 - Giữ tab YouTube và bảng player mở khi nghe. Đổi mục hoặc đóng bảng sẽ pause.
 - Tăng trần JS heap Windows từ 40 lên 256 MB để trình phát YouTube hoạt động; các cửa sổ vẫn dùng bộ cờ WebView2 đồng nhất.
