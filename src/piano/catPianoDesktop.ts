@@ -1,6 +1,7 @@
 import { copyTextToClipboard as copyPlainTextToClipboard } from '../clipboardText';
 import { getActiveLocale } from '../i18n';
 import {
+  PIANO_YOUTUBE_CONTROL_EVENT,
   PIANO_PANEL_CLOSED_EVENT,
   PIANO_PANEL_CMD_EVENT,
   PIANO_PANEL_READY_EVENT,
@@ -577,7 +578,7 @@ export class DesktopPianoController {
       active: this.active,
       stageKind: this.stageKind,
       pieceKey: snap.activePieceKey,
-      pieceTitle: this.perf.piece.title,
+      pieceTitle: this.perf.externalPlayback?.title || this.perf.piece.title,
       mode: snap.mode,
       attire: this.perf.attire,
       autoPlaying: snap.mode === 'rhythm' ? !Boolean(this.rhythm?.isPaused()) : snap.catAutoPlaying,
@@ -938,6 +939,7 @@ export class DesktopPianoController {
 
   public stop(): void {
     if (!this.active) return;
+    this.stopYouTube();
     this.active = false;
     this.setMenuOpen(false);
     this.releaseAllFreeDeckKeys();
@@ -1283,8 +1285,22 @@ export class DesktopPianoController {
       .catch(() => {});
   }
 
+  private sendYouTubeControl(action: 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'exit'): void {
+    void import('@tauri-apps/api/event').then(({emit}) => emit(PIANO_YOUTUBE_CONTROL_EVENT, action)).catch(() => {});
+  }
+  private stopYouTube(): void {
+    if (!this.perf.externalPlayback) return;
+    this.sendYouTubeControl('exit');
+    this.perf.setExternalPlayback(null);
+  }
   private handleSidePanelCommand(cmd: PianoPanelCommand): void {
     switch (cmd.type) {
+      case 'youtube-state':
+        if (typeof cmd.active !== 'boolean' || typeof cmd.playing !== 'boolean' || typeof cmd.title !== 'string') break;
+        if (cmd.active && !this.perf.externalPlayback && (this.perf.mode === 'rhythm' || this.perf.mode === 'free')) this.setPlayMode('listen');
+        this.perf.setExternalPlayback(cmd.active ? {playing:cmd.playing,title:cmd.title.slice(0,200) || 'YouTube'} : null);
+        this.syncToolbar();
+        break;
       case 'select-piece':
         this.perf.synth.unlock();
         this.selectPieceByKey(cmd.key, true);
@@ -1453,6 +1469,7 @@ export class DesktopPianoController {
   }
 
   private setPlayMode(mode: PianoPlayMode): void {
+    this.stopYouTube();
     if (mode === 'rhythm' && this.callbacks.onEnterRhythmRequested?.()) {
       return;
     }
@@ -2240,6 +2257,7 @@ export class DesktopPianoController {
   }
 
   private selectPieceByKey(key: string, restartIfRhythm = true): void {
+    this.stopYouTube();
     const custom = this.getMergedCustomPieces().find((c) => c.customId === key);
     if (custom) {
       this.perf.setCustomPiece(custom, custom.customId);
@@ -2267,6 +2285,7 @@ export class DesktopPianoController {
   }
 
   private advanceTrack(delta: 1 | -1, userInitiated: boolean): void {
+    if (this.perf.externalPlayback) { this.sendYouTubeControl(delta === 1 ? 'next' : 'previous'); return; }
     const pool = this.getAllPieceKeys();
     if (pool.length <= 1) {
       this.perf.restartPiece();
@@ -2420,6 +2439,7 @@ export class DesktopPianoController {
     playBtn.textContent = '⏸';
     playBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
+      if (this.perf.externalPlayback) { this.sendYouTubeControl('toggle'); return; }
       this.perf.synth.unlock();
       if (this.perf.mode === 'rhythm' && this.rhythm) {
         if (this.finishedRhythmSnap) {

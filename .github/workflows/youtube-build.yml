@@ -1,0 +1,76 @@
+name: YouTube custom builds
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows-x64
+          - runner: macos-latest
+            platform: macos-universal
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - run: npm run test:youtube
+      - if: runner.os == 'Windows'
+        run: npm run tauri -- build --bundles nsis
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts
+          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName artifacts/KuroCat-YouTube-Windows-x64-setup.exe
+      - if: runner.os == 'macOS'
+        run: npm run tauri -- build --target universal-apple-darwin --bundles app
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p artifacts staging
+          APP=src-tauri/target/universal-apple-darwin/release/bundle/macos/KuroCat.app
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          lipo -verify_arch x86_64 arm64 "$APP/Contents/MacOS/KuroCat"
+          cp -R "$APP" staging/
+          ln -s /Applications staging/Applications
+          hdiutil create -volname 'KuroCat YouTube' -srcfolder staging -ov -format UDZO artifacts/KuroCat-YouTube-Mac-universal.dmg
+          ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/KuroCat-YouTube-Mac-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish custom builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="youtube-5.2.4-${GITHUB_RUN_NUMBER}"
+          sha256sum artifacts/* > artifacts/SHA256SUMS.txt
+          gh release create "$TAG" artifacts/* --target "$GITHUB_SHA" --title "KuroCat + YouTube · Mac & Windows" --notes-file YOUTUBE-RELEASE.md --prerelease

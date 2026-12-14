@@ -53,7 +53,10 @@ export interface PianoPanelStatePayload {
   importHintIsErr: boolean;
 }
 
+export const PIANO_YOUTUBE_CONTROL_EVENT = 'kuro-piano-youtube-control';
+
 export type PianoPanelCommand =
+  | { type: 'youtube-state'; active: boolean; playing: boolean; title: string }
   | { type: 'select-piece'; key: string }
   | { type: 'set-mode'; mode: PianoPlayMode }
   | { type: 'cycle-play-order' }

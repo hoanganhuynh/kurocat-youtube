@@ -1,3 +1,4 @@
+import { YouTubePanel, type YouTubeControl } from './youtubePanel';
 import { copyTextToClipboard as copyPlainTextToClipboard } from '../clipboardText';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
@@ -16,6 +17,7 @@ import {
   type RhythmLaneCount,
 } from './pianoRhythm';
 import {
+  PIANO_YOUTUBE_CONTROL_EVENT,
   PIANO_PANEL_CLOSED_EVENT,
   PIANO_PANEL_CMD_EVENT,
   PIANO_PANEL_READY_EVENT,
@@ -33,7 +35,7 @@ import {
 } from './pianoHistory';
 
 type CatalogCategoryFilter = 'all' | BuiltinPieceEntry['category'] | 'custom';
-type MainPanelTab = 'songs' | 'ai' | 'stage' | 'history';
+type MainPanelTab = 'songs' | 'ai' | 'stage' | 'history' | 'youtube';
 type HistoryFilter = 'all' | 'current' | 'best';
 
 const isTauriRuntime =
@@ -318,7 +320,10 @@ function emitCmd(cmd: PianoPanelCommand): void {
   }
 }
 
+const youtubePanel = new YouTubePanel(document.getElementById('pm-view-youtube')!, state => emitCmd({type:'youtube-state',...state}));
+
 function closePanel(): void {
+  youtubePanel.control('pause');
   emitCmd({ type: 'close' });
   if (isTauriRuntime) {
     void invoke('close_piano_menu').catch(() => {});
@@ -381,6 +386,7 @@ function syncAiGuideBubble(): void {
 }
 
 function setMainTab(next: MainPanelTab): void {
+  if (activeMainTab === 'youtube' && next !== 'youtube') youtubePanel.control('pause');
   activeMainTab = next;
   if (next === 'ai') {
     dismissAiGuide();
@@ -421,6 +427,8 @@ function renderNavTabs(): void {
     el.classList.toggle('active', active);
     el.setAttribute('aria-selected', active ? 'true' : 'false');
   };
+  setActive(document.getElementById('pm-nav-youtube') as HTMLButtonElement, activeMainTab === 'youtube');
+  document.getElementById('pm-view-youtube')!.classList.toggle('hidden', activeMainTab !== 'youtube');
   setActive(navSongsEl, activeMainTab === 'songs');
   setActive(navAiEl, activeMainTab === 'ai');
   setActive(navStageEl, activeMainTab === 'stage');
@@ -1269,6 +1277,7 @@ function bindEvents(): void {
   });
 
   // Main 3-tab switcher
+  document.getElementById('pm-nav-youtube')!.addEventListener('click', () => setMainTab('youtube'));
   navSongsEl.addEventListener('click', () => setMainTab('songs'));
   navAiEl.addEventListener('click', () => setMainTab('ai'));
   navStageEl.addEventListener('click', () => setMainTab('stage'));
@@ -1595,7 +1604,9 @@ async function init(): Promise<void> {
         applyIncomingState(ev.payload);
       }
     }),
+    listen<YouTubeControl>(PIANO_YOUTUBE_CONTROL_EVENT, ev => youtubePanel.control(ev.payload)),
     listen(PIANO_PANEL_CLOSED_EVENT, () => {
+      youtubePanel.control('pause');
       isEditMode = false;
       isVolDragging = false;
       flushVolumeEmit();

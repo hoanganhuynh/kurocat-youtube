@@ -1724,6 +1724,19 @@ export interface PianoStageSnapshot {
 }
 
 export class ClassicalPianoPerformance {
+  public externalPlayback: {playing: boolean; title: string} | null = null;
+  private nextExternalHit = 0;
+  private externalStroke = 0;
+  /** Visual-only accompaniment: original score/mode/volume remain intact. */
+  public setExternalPlayback(state: {playing: boolean; title: string} | null): void {
+    this.externalPlayback = state;
+    this.nextExternalHit = 0;
+    this.synth.allNotesOff(0.05);
+    this.synth.stopVocalStem(0.03);
+    this.lastScoreClockMs = performance.now();
+    this.emitSnapshot(true);
+  }
+
   public readonly synth = new ClassicalPianoSynth();
   public readonly keyStates = new Map<number, PianoKeyVisual>();
   public readonly paws: { L: PianoPawState; R: PianoPawState };
@@ -1872,7 +1885,16 @@ export class ClassicalPianoPerformance {
     if (rawElapsed <= 0) return;
     this.lastScoreClockMs = nowMs;
 
-    const takeoverPaused = this.mode === 'seamless' && nowMs - this.lastPlayerInputAt < 1650;
+    if (this.externalPlayback) {
+      if (this.externalPlayback.playing && nowMs >= this.nextExternalHit) {
+        this.nextExternalHit = nowMs + 260;
+        const pattern = [48,64,55,69,52,67,57,72];
+        const i = this.externalStroke++ % pattern.length;
+        this.triggerKey(pattern[i], {source:'cat',hand:i % 2 ? 'R' : 'L',autoHoldMs:170,spawnParticle:false});
+      }
+      return;
+    }
+    const takeoverPaused = this.mode === 'seamless'  && nowMs - this.lastPlayerInputAt < 1650;
     if (!this.catAutoPlaying || this.mode === 'free' || this.mode === 'rhythm' || takeoverPaused) {
       if (this.piece.vocalStem && this.mode !== 'rhythm' && this.synth.isVocalPlaying(this.piece.vocalStem)) {
         this.synth.stopVocalStem(0.03);
@@ -1969,7 +1991,7 @@ export class ClassicalPianoPerformance {
       pieceId: this.piece.id,
       activePieceKey: this.activePieceKey,
       finish: this.finish,
-      catAutoPlaying: this.catAutoPlaying,
+      catAutoPlaying: this.externalPlayback?.playing ?? this.catAutoPlaying,
       playerTakeoverActive: this.isPlayerTakeoverActive(),
       stepIndex: this.stepIndex,
       stepCount: this.piece.steps.length,
@@ -1978,7 +2000,7 @@ export class ClassicalPianoPerformance {
       showBowtie: this.attire !== 'none',
       attire: this.attire,
       notesPlayed: this.notesPlayed,
-      hasVocalStem: Boolean(this.piece.vocalStem),
+      hasVocalStem: !this.externalPlayback && Boolean(this.piece.vocalStem),
       vocalEnabled: this.synth.isVocalEnabled(),
       vocalLoading: this.vocalLoading,
     };
@@ -2184,7 +2206,7 @@ export class ClassicalPianoPerformance {
     const hand = opts.hand ?? (audioMidi < 60 ? 'L' : 'R');
 
     // Full 88-key acoustic sound!
-    this.synth.noteOn(audioMidi, vel, opts.autoHoldMs ? opts.autoHoldMs / 1000 : undefined);
+    if (!this.externalPlayback) this.synth.noteOn(audioMidi, vel, opts.autoHoldMs ? opts.autoHoldMs / 1000 : undefined);
 
     // Visual key depression & glow on the 30-key desktop mini piano
     const ks = this.keyStates.get(visualMidi);
@@ -2214,7 +2236,7 @@ export class ClassicalPianoPerformance {
     if (opts.source === 'player') {
       this.lastPlayerInputAt = now;
     }
-    this.notesPlayed += 1;
+    if (!this.externalPlayback) this.notesPlayed += 1;
     this.swayEnergy = Math.min(1, this.swayEnergy + 0.28);
     // Gently bias gaze target toward melody/right-hand notes so rapid LH/RH alternation
     // never jerks the pianist's head back and forth like a ping-pong match!
@@ -2320,6 +2342,7 @@ export class ClassicalPianoPerformance {
 
   /** Called whenever the user presses a physical computer keyboard key! */
   public onComputerKeyDown(code: string, key: string): boolean {
+    if (this.externalPlayback) return false;
     if (
       code.startsWith('Shift') ||
       code.startsWith('Control') ||
