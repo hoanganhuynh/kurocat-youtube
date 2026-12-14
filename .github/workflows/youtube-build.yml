@@ -51,7 +51,8 @@ jobs:
         run: |
           mkdir -p artifacts staging
           APP=src-tauri/target/universal-apple-darwin/release/bundle/macos/KuroCat.app
-          find "$APP/Contents/Resources/youtube-tools/_internal" -type f \( -name "*.dylib" -o -name "*.so" -o -name "Python" \) -exec codesign --force --sign - {} +
+          find "$APP/Contents/Resources/youtube-tools/_internal" -type f -not -path "*/Python.framework/*" \( -name "*.dylib" -o -name "*.so" -o -name "Python" \) -exec codesign --force --sign - {} +
+          find "$APP/Contents/Resources/youtube-tools/_internal/Python.framework/Versions" -type f -name "Python" -exec codesign --force --sign - {} +
           for tool in "$APP"/Contents/Resources/youtube-tools/deno-* "$APP"/Contents/Resources/youtube-tools/yt-dlp_macos; do codesign --force --sign - "$tool"; done
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"

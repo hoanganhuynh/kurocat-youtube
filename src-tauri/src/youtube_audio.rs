@@ -5,11 +5,12 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 use crate::youtube_data::{tracks, valid_id, YouTubeTrack};
 
 static RESOLVE_GEN: AtomicU64 = AtomicU64::new(0);
+static PREFETCH_GEN: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(unix)]
 unsafe extern "C" {
@@ -58,7 +59,11 @@ fn tools(app: &tauri::AppHandle) -> Result<(PathBuf, PathBuf), String> {
     Ok(paths)
 }
 
-fn run(app: &tauri::AppHandle, args: &[&str], cancel_gen: Option<u64>) -> Result<Value, String> {
+fn run(
+    app: &tauri::AppHandle,
+    args: &[&str],
+    cancel_guard: Option<(&AtomicU64, u64)>,
+) -> Result<Value, String> {
     let (binary, deno) = tools(app)?;
     let mut command = Command::new(binary);
     command
@@ -113,8 +118,8 @@ fn run(app: &tauri::AppHandle, args: &[&str], cancel_gen: Option<u64>) -> Result
     });
     let deadline = Instant::now() + Duration::from_secs(45);
     let success = loop {
-        if let Some(expected) = cancel_gen {
-            if RESOLVE_GEN.load(Ordering::Acquire) != expected {
+        if let Some((gen_ref, expected)) = cancel_guard {
+            if gen_ref.load(Ordering::Acquire) != expected {
                 terminate_child(&mut child);
                 return Err("Track selection changed.".into());
             }
@@ -159,6 +164,7 @@ fn run(app: &tauri::AppHandle, args: &[&str], cancel_gen: Option<u64>) -> Result
 #[tauri::command]
 pub fn youtube_cancel_resolve() {
     RESOLVE_GEN.fetch_add(1, Ordering::AcqRel);
+    PREFETCH_GEN.fetch_add(1, Ordering::AcqRel);
 }
 
 #[tauri::command]
@@ -238,15 +244,15 @@ pub async fn youtube_playlist(
     .map_err(|_| "Could not open this playlist.".to_string())?
 }
 
-#[tauri::command]
-pub async fn youtube_resolve(
+async fn resolve_with_guard(
     app: tauri::AppHandle,
     video_id: String,
+    gen_ref: &'static AtomicU64,
+    cancel_gen: u64,
 ) -> Result<YouTubeAudio, String> {
     if !valid_id(&video_id, 11, 11) {
         return Err("Invalid video ID.".into());
     }
-    let cancel_gen = RESOLVE_GEN.fetch_add(1, Ordering::AcqRel) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         let url = format!("https://www.youtube.com/watch?v={video_id}");
         let value = run(
@@ -259,7 +265,7 @@ pub async fn youtube_resolve(
                 "bestaudio[ext=m4a][protocol=https]/bestaudio[ext=mp4][protocol=https]/bestaudio[ext=m4a]/bestaudio[ext=mp4]",
                 &url,
             ],
-            Some(cancel_gen),
+            Some((gen_ref, cancel_gen)),
         )?;
         let stream = value
             .get("url")
@@ -271,6 +277,32 @@ pub async fn youtube_resolve(
             .unwrap_or("");
         if !host.ends_with(".googlevideo.com") || host.contains('@') || host.contains(':') {
             return Err("YouTube returned an invalid audio URL.".into());
+        }
+        // YouTube TVHTML5 links include an `available_at` activation timestamp (~5s ahead);
+        // requesting the stream before it activates returns HTTP 403 Forbidden.
+        let available_at = value
+            .get("available_at")
+            .and_then(Value::as_f64)
+            .or_else(|| {
+                value
+                    .pointer("/requested_downloads/0/available_at")
+                    .and_then(Value::as_f64)
+            });
+        if let Some(target_secs) = available_at {
+            let now_secs = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
+            let wait_secs = (target_secs - now_secs + 0.6).clamp(0.0, 15.0);
+            if wait_secs > 0.05 {
+                let until = Instant::now() + Duration::from_secs_f64(wait_secs);
+                while Instant::now() < until {
+                    if gen_ref.load(Ordering::Acquire) != cancel_gen {
+                        return Err("Track selection changed.".into());
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
         }
         Ok(YouTubeAudio {
             url: stream.into(),
@@ -289,4 +321,22 @@ pub async fn youtube_resolve(
     })
     .await
     .map_err(|_| "Could not open this audio track.".to_string())?
+}
+
+#[tauri::command]
+pub async fn youtube_resolve(
+    app: tauri::AppHandle,
+    video_id: String,
+) -> Result<YouTubeAudio, String> {
+    let cancel_gen = RESOLVE_GEN.fetch_add(1, Ordering::AcqRel) + 1;
+    resolve_with_guard(app, video_id, &RESOLVE_GEN, cancel_gen).await
+}
+
+#[tauri::command]
+pub async fn youtube_prefetch(
+    app: tauri::AppHandle,
+    video_id: String,
+) -> Result<YouTubeAudio, String> {
+    let cancel_gen = PREFETCH_GEN.fetch_add(1, Ordering::AcqRel) + 1;
+    resolve_with_guard(app, video_id, &PREFETCH_GEN, cancel_gen).await
 }

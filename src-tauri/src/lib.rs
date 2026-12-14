@@ -12274,6 +12274,7 @@ pub fn run() {
             skills_list,
             youtube_audio::youtube_playlist,
             youtube_audio::youtube_resolve,
+            youtube_audio::youtube_prefetch,
             youtube_audio::youtube_cancel_resolve,
             piano_list_scores,
             piano_delete_score,
