@@ -1296,6 +1296,7 @@ export class DesktopPianoController {
   private handleSidePanelCommand(cmd: PianoPanelCommand): void {
     switch (cmd.type) {
       case 'youtube-state':
+        if (!cmd.active && !this.perf.externalPlayback) break;
         if (typeof cmd.active !== 'boolean' || typeof cmd.playing !== 'boolean' || typeof cmd.title !== 'string') break;
         if (cmd.active && !this.perf.externalPlayback && (this.perf.mode === 'rhythm' || this.perf.mode === 'free')) this.setPlayMode('listen');
         this.perf.setExternalPlayback(cmd.active ? {playing:cmd.playing,title:cmd.title.slice(0,200) || 'YouTube'} : null);

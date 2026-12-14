@@ -4,6 +4,10 @@ import { createServer as createHttpServer } from 'node:http';
 const http = createHttpServer();
 const server = await createServer({configFile:false,server:{middlewareMode:true,hmr:{server:http},watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
 try {
+  const i18n=await server.ssrLoadModule('/src/i18n.ts');
+  assert.equal(i18n.setActiveLocale('auto','zh-CN'),'en-US');
+  assert.equal(i18n.setActiveLocale('ja-JP'),'ja-JP');
+  assert.equal(i18n.setActiveLocale('auto','de-DE'),'en-US');
   const {parseYouTubeSource}=await server.ssrLoadModule('/src/piano/youtubeSource.ts');
   assert.deepEqual(parseYouTubeSource('https://youtu.be/dHUrwtLIScE?si=abc'),{videoId:'dHUrwtLIScE'});
   assert.deepEqual(parseYouTubeSource('https://www.youtube.com/playlist?list=PLabcdefghijk123'),{playlistId:'PLabcdefghijk123'});

@@ -46,7 +46,7 @@ const catalog: BuiltinPieceEntry[] = getBuiltinPieceCatalog();
 let state: PianoPanelStatePayload = {
   stageKind: '3d',
   breedId: 'black',
-  locale: navigator.language || 'zh-CN',
+  locale: 'en-US',
   pieceKey: catalog[0]?.id ?? 'fur-elise',
   mode: 'listen',
   playOrder: 'shuffle',

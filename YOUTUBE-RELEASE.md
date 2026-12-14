@@ -1,5 +1,6 @@
 Bản custom từ KuroCat 5.2.4 (MIT), thêm **máy nghe nhạc YouTube** trong mục 3D Piano → YouTube. Giữ các tính năng KuroCat gốc.
 
+- English là mặc định cho Auto; vẫn có thể chọn ngôn ngữ khác trong Settings.
 - Dán nhiều link video hoặc playlist, mỗi dòng một link, bấm **Thêm vào hàng chờ**. Playlist được nhập thành các bài trong danh sách.
 - Chỉ phát âm thanh gốc, không hiện video. Mèo diễn animation minh hoạ, không nhận diện nốt; pause/buffering/dừng thì mèo nghỉ.
 - Có thanh thời gian kéo tua, play/pause, trước/sau, dừng, âm lượng và repeat tắt / cả hàng chờ / một bài.

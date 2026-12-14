@@ -171,7 +171,7 @@ export function normalizeLanguageSetting(raw?: string | null): LanguageSetting {
   return resolveLocaleTag(clean);
 }
 
-let activeLocale: ShippedLocale = detectBrowserLocale();
+let activeLocale: ShippedLocale = 'en-US';
 void ensureLocaleLoaded(activeLocale);
 
 export function isMacPlatform(): boolean {
@@ -186,7 +186,7 @@ export function setActiveLocale(setting?: string | null, backendResolved?: strin
   const prevLocale = activeLocale;
   const norm = normalizeLanguageSetting(setting);
   if (norm === 'auto') {
-    activeLocale = backendResolved ? resolveLocaleTag(backendResolved) : detectBrowserLocale();
+    activeLocale = 'en-US'; // Custom build: Auto defaults to English on every system.
   } else {
     activeLocale = norm;
   }

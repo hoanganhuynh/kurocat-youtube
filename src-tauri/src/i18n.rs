@@ -170,7 +170,7 @@ pub fn normalize_language_setting(raw: &str) -> String {
 pub fn effective_locale(setting: &str) -> &'static str {
     let clean = setting.trim();
     if clean.is_empty() || clean.eq_ignore_ascii_case("auto") {
-        detect_system_locale()
+        DEFAULT_LOCALE // Custom build: Auto uses English; explicit choices still work.
     } else {
         resolve_locale_tag(clean)
     }
