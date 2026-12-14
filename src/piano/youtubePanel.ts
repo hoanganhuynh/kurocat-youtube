@@ -5,10 +5,11 @@ export interface YouTubeAnimationState { active: boolean; playing: boolean; titl
 export type YouTubeControl = 'pause' | 'toggle' | 'next' | 'previous' | 'stop' | 'exit';
 interface QueueItem { videoId: string; title: string }
 interface AudioSource { url: string; title: string; duration: number }
-export interface YouTubeBackend { playlist(id: string, videoId?: string): Promise<QueueItem[]>; resolve(id: string): Promise<AudioSource> }
+export interface YouTubeBackend { playlist(id: string, videoId?: string): Promise<QueueItem[]>; resolve(id: string): Promise<AudioSource>; cancel?(): void }
 const nativeBackend: YouTubeBackend = {
   playlist: (playlistId, videoId) => invoke('youtube_playlist',{playlistId,...(videoId?{videoId}:{})}),
   resolve: videoId => invoke('youtube_resolve',{videoId}),
+  cancel: () => { void invoke('youtube_cancel_resolve').catch(()=>{}); },
 };
 const ICONS: Record<string,string> = {
  play:'<path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
@@ -96,7 +97,7 @@ export class YouTubePanel {
   private renderVolume():void{this.host.querySelector<HTMLInputElement>('.yt-volume input')!.value=String(this.audio.volume);this.host.querySelector('.yt-volume span')!.textContent=`${Math.round(this.audio.volume*100)}%`;}
   private clearQueue():void{
     if(!this.queue.length)return;
-    ++this.generation;this.loading=false;this.host.classList.remove('yt-is-loading');
+    ++this.generation;this.loading=false;this.backend.cancel?.();this.host.classList.remove('yt-is-loading');
     this.audio.pause();this.audio.removeAttribute('src');this.audio.load();
     this.queue=[];this.index=-1;this.duration=0;
     this.setState(false,false);this.renderTitle();this.save();this.renderQueue();this.renderTime();
@@ -115,7 +116,7 @@ export class YouTubePanel {
       const button=document.createElement('button');button.type='button';button.className='yt-queue-track';button.textContent=item.title;if(index===this.index)button.setAttribute('aria-current','true');button.onclick=()=>void this.playIndex(index);
       const remove=document.createElement('button');remove.type='button';remove.className='yt-queue-remove';remove.innerHTML=icon('remove');remove.setAttribute('aria-label',`Remove track ${index+1} from queue`);remove.onclick=()=>{
         const current=index===this.index;this.queue.splice(index,1);if(index<this.index)this.index--;
-        if(current){++this.generation;this.loading=false;this.host.classList.remove('yt-is-loading');this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.index=-1;this.duration=0;this.setState(false,this.queue.length>0);if(this.queue.length)void this.playIndex(Math.min(index,this.queue.length-1));else this.renderTitle();}
+        if(current){++this.generation;this.loading=false;this.backend.cancel?.();this.host.classList.remove('yt-is-loading');this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.index=-1;this.duration=0;this.setState(false,this.queue.length>0);if(this.queue.length)void this.playIndex(Math.min(index,this.queue.length-1));else this.renderTitle();}
         this.save();this.renderQueue();this.renderTime();
       };
       row.append(number,button,remove);return row;
@@ -160,7 +161,7 @@ export class YouTubePanel {
   }
   public control(action:YouTubeControl):void{
     if(action==='stop'&&!this.state.active)return;
-    if(action==='exit'||action==='stop'){++this.generation;this.loading=false;this.audio.pause();if(this.audio.readyState)this.audio.currentTime=0;this.setState(false,action!=='exit');this.renderTime();this.hint.textContent='Stopped. Your queue has been saved.';return;}
+    if(action==='exit'||action==='stop'){++this.generation;this.loading=false;this.backend.cancel?.();this.host.classList.remove('yt-is-loading');this.audio.pause();if(this.audio.readyState)this.audio.currentTime=0;this.setState(false,action!=='exit');this.renderTime();this.hint.textContent='Stopped. Your queue has been saved.';return;}
     if(action==='pause'){this.audio.pause();return;}
     if(action==='toggle'){
       if(this.loading)return;
