@@ -40,7 +40,7 @@ export class YouTubePanel {
       <div class="yt-transport"><button class="yt-small yt-repeat" type="button" aria-label="Repeat: Off" title="Repeat: Off">${icon('repeat')}<span></span></button><button class="yt-small" data-action="previous" type="button" aria-label="Previous track">${icon('prev')}</button><button class="yt-play" data-action="toggle" type="button" aria-label="Play music">${icon('play')}</button><button class="yt-small" data-action="next" type="button" aria-label="Next track">${icon('next')}</button><button class="yt-small" data-action="stop" type="button" aria-label="Stop music">${icon('stop')}</button></div>
       <div class="yt-volume">${icon('volume')}<input type="range" min="0" max="1" step="0.01" value="0.75" aria-label="YouTube volume"><span>75%</span></div>
       <p class="yt-status" role="status" aria-live="polite">Ready for your favorite songs.</p>
-      <div class="yt-queue-head"><h3>Queue <span>0</span></h3><span class="yt-queue-caption">STAY A LITTLE LONGER</span></div><ol class="yt-queue" aria-label="Queue YouTube"></ol><p class="yt-empty">Your queue is quiet. Add a few favorites.</p>`;
+      <div class="yt-queue-head"><h3>Queue <span>0</span></h3><span class="yt-queue-caption">STAY A LITTLE LONGER</span><button class="yt-queue-clear" type="button" hidden>Clear queue</button></div><ol class="yt-queue" aria-label="Queue YouTube"></ol><p class="yt-empty">Your queue is quiet. Add a few favorites.</p>`;
     this.hint=host.querySelector('.yt-status')!;
     this.audio.preload='metadata';this.audio.volume=.75;
     try {
@@ -56,6 +56,7 @@ export class YouTubePanel {
     host.querySelector('form')!.addEventListener('submit',event=>{event.preventDefault();void this.importLinks();});
     host.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.onclick=()=>this.control(button.dataset.action as YouTubeControl));
     host.querySelector<HTMLButtonElement>('.yt-repeat')!.onclick=()=>{this.repeat=this.repeat==='off'?'all':this.repeat==='all'?'one':'off';this.renderRepeat();this.save();};
+    host.querySelector<HTMLButtonElement>('.yt-queue-clear')!.onclick=()=>this.clearQueue();
     host.querySelector<HTMLInputElement>('.yt-volume input')!.oninput=event=>{this.audio.volume=Number((event.target as HTMLInputElement).value);this.renderVolume();this.save();};
     host.querySelector<HTMLInputElement>('.yt-seek')!.oninput=event=>{if(this.duration>0)this.audio.currentTime=Math.min(this.duration,Number((event.target as HTMLInputElement).value));this.renderTime();};
     this.audio.addEventListener('timeupdate',()=>this.renderTime());
@@ -81,7 +82,11 @@ export class YouTubePanel {
     const button=this.host.querySelector<HTMLButtonElement>('.yt-play')!;button.innerHTML=icon(playing?'pause':'play');button.setAttribute('aria-label',playing?'Pause music':'Play music');
     this.onState({...this.state});
   }
-  private renderTitle(title:string):void{this.host.querySelector('.yt-title')!.textContent=title;this.host.querySelector('.yt-subtitle')!.textContent='Original audio · YouTube';}
+  private renderTitle(title?:string):void{
+    const titleEl=this.host.querySelector('.yt-title')!,subEl=this.host.querySelector('.yt-subtitle')!;
+    if(title){titleEl.textContent=title;subEl.textContent='Original audio · YouTube';}
+    else{titleEl.innerHTML='A little music.<br>A little magic.';subEl.textContent='Your songs. One happy little pianist.';}
+  }
   private renderTime():void{
     const seek=this.host.querySelector<HTMLInputElement>('.yt-seek')!;seek.max=String(this.duration||1);seek.disabled=!this.duration;seek.value=String(this.audio.currentTime||0);
     seek.style.setProperty('--progress',`${this.duration?Math.min(100,100*this.audio.currentTime/this.duration):0}%`);
@@ -89,15 +94,28 @@ export class YouTubePanel {
   }
   private renderRepeat():void{const button=this.host.querySelector('.yt-repeat')!;const label=this.repeat==='one'?'One track':this.repeat==='all'?'Entire queue':'Off';button.setAttribute('aria-label',`Repeat: ${label}`);button.setAttribute('title',`Repeat: ${label}`);button.classList.toggle('is-active',this.repeat!=='off');button.querySelector('span')!.textContent=this.repeat==='one'?'1':'';}
   private renderVolume():void{this.host.querySelector<HTMLInputElement>('.yt-volume input')!.value=String(this.audio.volume);this.host.querySelector('.yt-volume span')!.textContent=`${Math.round(this.audio.volume*100)}%`;}
+  private clearQueue():void{
+    if(!this.queue.length)return;
+    ++this.generation;this.loading=false;this.host.classList.remove('yt-is-loading');
+    this.audio.pause();this.audio.removeAttribute('src');this.audio.load();
+    this.queue=[];this.index=-1;this.duration=0;
+    this.setState(false,false);this.renderTitle();this.save();this.renderQueue();this.renderTime();
+    this.host.querySelector<HTMLDetailsElement>('.yt-import')!.open=true;
+    this.hint.textContent='Queue cleared. Ready for new songs.';
+  }
   private renderQueue():void{
-    this.host.querySelector('.yt-queue-head h3 span')!.textContent=String(this.queue.length);this.host.querySelector<HTMLElement>('.yt-empty')!.hidden=!!this.queue.length;
+    const hasItems=this.queue.length>0;
+    this.host.querySelector('.yt-queue-head h3 span')!.textContent=String(this.queue.length);
+    this.host.querySelector<HTMLElement>('.yt-queue-caption')!.hidden=hasItems;
+    this.host.querySelector<HTMLButtonElement>('.yt-queue-clear')!.hidden=!hasItems;
+    this.host.querySelector<HTMLElement>('.yt-empty')!.hidden=hasItems;
     this.host.querySelector('.yt-queue')!.replaceChildren(...this.queue.map((item,index)=>{
       const row=document.createElement('li');row.className=index===this.index?'is-current':'';
       const number=document.createElement('span');number.className='yt-queue-number';number.textContent=String(index+1).padStart(2,'0');
       const button=document.createElement('button');button.type='button';button.className='yt-queue-track';button.textContent=item.title;if(index===this.index)button.setAttribute('aria-current','true');button.onclick=()=>void this.playIndex(index);
       const remove=document.createElement('button');remove.type='button';remove.className='yt-queue-remove';remove.innerHTML=icon('remove');remove.setAttribute('aria-label',`Remove track ${index+1} from queue`);remove.onclick=()=>{
         const current=index===this.index;this.queue.splice(index,1);if(index<this.index)this.index--;
-        if(current){++this.generation;this.loading=false;this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.index=-1;this.duration=0;this.setState(false);if(this.queue.length)void this.playIndex(Math.min(index,this.queue.length-1));}
+        if(current){++this.generation;this.loading=false;this.host.classList.remove('yt-is-loading');this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.index=-1;this.duration=0;this.setState(false,this.queue.length>0);if(this.queue.length)void this.playIndex(Math.min(index,this.queue.length-1));else this.renderTitle();}
         this.save();this.renderQueue();this.renderTime();
       };
       row.append(number,button,remove);return row;
