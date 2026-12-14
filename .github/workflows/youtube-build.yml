@@ -33,6 +33,9 @@ jobs:
           workspaces: './src-tauri -> target'
       - run: npm ci
       - run: npm run test:youtube
+      - run: python scripts/fetch-youtube-tools.py
+      - run: npm run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib youtube_audio::tests
       - if: runner.os == 'Windows'
         run: npm run tauri -- build --bundles nsis
       - if: runner.os == 'Windows'
@@ -46,9 +49,10 @@ jobs:
         run: |
           mkdir -p artifacts staging
           APP=src-tauri/target/universal-apple-darwin/release/bundle/macos/KuroCat.app
+          for tool in "$APP"/Contents/Resources/youtube-tools/deno-* "$APP"/Contents/Resources/youtube-tools/yt-dlp_macos; do codesign --force --sign - "$tool"; done
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
-          lipo -verify_arch x86_64 arm64 "$APP/Contents/MacOS/KuroCat"
+          lipo "$APP/Contents/MacOS/KuroCat" -verify_arch x86_64 arm64
           cp -R "$APP" staging/
           ln -s /Applications staging/Applications
           hdiutil create -volname 'KuroCat YouTube' -srcfolder staging -ov -format UDZO artifacts/KuroCat-YouTube-Mac-universal.dmg

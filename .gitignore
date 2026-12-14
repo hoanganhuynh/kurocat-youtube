@@ -21,3 +21,10 @@ android/app/src/main/assets/web/
 *.keystore
 *.apk
 *.aab
+
+src-tauri/youtube-tools/
+artifacts/
+staging/
+
+data-backups/
+src-tauri/gen/schemas/macOS-schema.json

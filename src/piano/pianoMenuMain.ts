@@ -323,7 +323,6 @@ function emitCmd(cmd: PianoPanelCommand): void {
 const youtubePanel = new YouTubePanel(document.getElementById('pm-view-youtube')!, state => emitCmd({type:'youtube-state',...state}));
 
 function closePanel(): void {
-  youtubePanel.control('pause');
   emitCmd({ type: 'close' });
   if (isTauriRuntime) {
     void invoke('close_piano_menu').catch(() => {});
@@ -386,7 +385,6 @@ function syncAiGuideBubble(): void {
 }
 
 function setMainTab(next: MainPanelTab): void {
-  if (activeMainTab === 'youtube' && next !== 'youtube') youtubePanel.control('pause');
   activeMainTab = next;
   if (next === 'ai') {
     dismissAiGuide();
@@ -429,6 +427,7 @@ function renderNavTabs(): void {
   };
   setActive(document.getElementById('pm-nav-youtube') as HTMLButtonElement, activeMainTab === 'youtube');
   document.getElementById('pm-view-youtube')!.classList.toggle('hidden', activeMainTab !== 'youtube');
+  document.querySelector('.kc-pm-footer')?.classList.toggle('hidden',activeMainTab === 'youtube');
   setActive(navSongsEl, activeMainTab === 'songs');
   setActive(navAiEl, activeMainTab === 'ai');
   setActive(navStageEl, activeMainTab === 'stage');
@@ -1606,7 +1605,6 @@ async function init(): Promise<void> {
     }),
     listen<YouTubeControl>(PIANO_YOUTUBE_CONTROL_EVENT, ev => youtubePanel.control(ev.payload)),
     listen(PIANO_PANEL_CLOSED_EVENT, () => {
-      youtubePanel.control('pause');
       isEditMode = false;
       isVolDragging = false;
       flushVolumeEmit();
