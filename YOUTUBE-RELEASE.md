@@ -4,6 +4,7 @@ Bản custom từ KuroCat 5.2.4 (MIT), thêm tab **YouTube** trong 3D Piano.
 - Nghe âm thanh gốc của YouTube; mèo diễn animation minh hoạ, không nhận diện nốt.
 - Pause/buffering/dừng thì mèo nghỉ. Playlist tự chuyển bài bằng YouTube; có nút Trước/Sau.
 - Giữ tab YouTube và bảng player mở khi nghe. Đổi mục hoặc đóng bảng sẽ pause.
+- Tăng trần JS heap Windows từ 40 lên 256 MB để trình phát YouTube hoạt động; các cửa sổ vẫn dùng bộ cờ WebView2 đồng nhất.
 - Các chức năng KuroCat khác được giữ lại. Không cần Python, MIDI, bộ kết nối hoặc server chuyển nhạc.
 - Cần Internet đến YouTube và trang player tĩnh trên GitHub Pages. Video/playlist phải được YouTube cho phép nhúng; nội dung riêng tư hoặc giới hạn có thể không phát được.
 

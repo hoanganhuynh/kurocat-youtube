@@ -1419,10 +1419,10 @@ pub struct AppState {
 /// transparent click-through overlay window does not collapse to 1-7 FPS when maximized DirectX /
 /// CAD windows (e.g. AutoCAD 2020) are in the foreground on Windows 10/11 (#185), alongside
 /// lean single-raster-thread, 1 MB disk-cache cap, spare-renderer/spellcheck/autofill suppression,
-/// and V8 size-optimized heap switches (`--js-flags="--max-old-space-size=40 --optimize-for-size"`).
+/// and V8 size-optimized heap switches (`--js-flags="--max-old-space-size=256 --optimize-for-size"`).
 /// IMPORTANT: Must match `src-tauri/tauri.conf.json`'s `additionalBrowserArgs` byte-for-byte;
 /// otherwise Windows WebView2 rejects creating the 2nd ("menu") window with HRESULT 0x8007139F.
-pub(crate) const WEBVIEW_BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache --disable-component-update --disable-default-apps --disable-domain-reliability --disable-speech-api --disable-print-preview --no-pings --renderer-process-limit=1 --num-raster-threads=1 --disk-cache-size=1048576 --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=Translate,BackForwardCache,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,SpellCheck,AutofillServerCommunication,AudioServiceOutOfProcess,GlobalMediaControls,HardwareMediaKeyHandling,MediaSessionService,PictureInPicture,LiveCaption,HeavyAdIntervention,InterestFeedContentSuggestions,OptimizationTargetPrediction --js-flags=\"--max-old-space-size=40 --optimize-for-size\"";
+pub(crate) const WEBVIEW_BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required --disable-background-networking --disable-sync --disable-extensions --disable-gpu-shader-disk-cache --disable-component-update --disable-default-apps --disable-domain-reliability --disable-speech-api --disable-print-preview --no-pings --renderer-process-limit=1 --num-raster-threads=1 --disk-cache-size=1048576 --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=Translate,BackForwardCache,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,SpellCheck,AutofillServerCommunication,AudioServiceOutOfProcess,GlobalMediaControls,HardwareMediaKeyHandling,MediaSessionService,PictureInPicture,LiveCaption,HeavyAdIntervention,InterestFeedContentSuggestions,OptimizationTargetPrediction --js-flags=\"--max-old-space-size=256 --optimize-for-size\"";
 
 const SIDE_MENU_IDLE_DESTROY_SECS: u64 = 10;
 
@@ -13561,7 +13561,7 @@ mod side_menu_layout_tests {
             "SpareRendererForSitePerProcess",
             "SpellCheck",
             "AutofillServerCommunication",
-            "--js-flags=\"--max-old-space-size=40 --optimize-for-size\"",
+            "--js-flags=\"--max-old-space-size=256 --optimize-for-size\"",
         ] {
             assert!(
                 main_args.contains(required_flag),
@@ -13596,7 +13596,7 @@ mod side_menu_layout_tests {
             assert!(
                 parsed
                     .iter()
-                    .any(|a| a == "--js-flags=--max-old-space-size=40 --optimize-for-size"),
+                    .any(|a| a == "--js-flags=--max-old-space-size=256 --optimize-for-size"),
                 "CommandLineToArgvW must decode --js-flags into one combined V8 flag string; got: {parsed:?}"
             );
             assert!(
